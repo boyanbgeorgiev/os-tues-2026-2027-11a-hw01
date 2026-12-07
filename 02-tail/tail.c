@@ -16,6 +16,35 @@ print_text(strerror(err));
 print_text("\n");
 }
 
+int write_all(const char *data, size_t len) {
+size_t done = 0;
+while (done < len) {
+ ssize_t written = write(1, &data[done], len - done);
+ if (written == -1) {
+ return -1;
+ }
+ done += written;
+ }
+ return 0;
+ }
+ 
+ int copy_file(const char *program, const char *name, int fd) {
+  char buffer[4096];
+  ssize_t count = read(fd, buffer, 4096);
+  while (count > 0) {
+    if (write_all(buffer, count) == -1) {
+      print_error(program, ": error writing '", "standard output", "': ", errno);
+      return -1;
+    }
+    count = read(fd, buffer, 4096);
+  }
+  if (count == -1) {
+    print_error(program, ": error reading '", name, "': ", errno);
+    return -1;
+  }
+  return 0;
+}
+
 int main(int argc, char const *argv[]){
   int status = 0;
   for (int i = 1; i<argc; i++) {
@@ -25,6 +54,9 @@ int main(int argc, char const *argv[]){
     status = 1;
     continue;
     }
+      if (copy_file(argv[0], argv[i], fd) == -1) {
+    status = 1;
+  }
      if (close(fd) == -1) {
     print_error(argv[0], ": error closing '", argv[i], "': ", errno);
     status = 1;
