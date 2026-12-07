@@ -28,6 +28,10 @@ while (done < len) {
  return 0;
  }
  off_t find_start(int fd) {
+   char test;
+  if (read(fd, &test, 1) == -1) {
+    return -1;
+  }
   off_t size = lseek(fd, 0, SEEK_END);
   if (size == -1) {
     return -1;
@@ -75,23 +79,54 @@ while (done < len) {
   }
   return 0;
 }
-
-int main(int argc, char const *argv[]){
-  int status = 0;
-  for (int i = 1; i<argc; i++) {
-  int fd = open(argv[i], O_RDONLY);
-  if (fd == -1) {
-    print_error(argv[0], ": cannot open '", argv[i], "' for reading: ", errno);
-    status = 1;
-    continue;
+int print_header(const char *name, int first) {
+  if (first == 0) {
+    if (write_all("\n", 1) == -1) {
+      return -1;
     }
+  }
+  if (write_all("==> ", 4) == -1) {
+    return -1;
+  }
+  if (write_all(name, strlen(name)) == -1) {
+    return -1;
+  }
+  if (write_all(" <==\n", 5) == -1) {
+    return -1;
+  }
+  return 0;
+}
+int main(int argc, char const *argv[]) {
+  int status = 0;
+  int first = 1;
+  for (int i = 1; i < argc; i++) {
+    int fd = open(argv[i], O_RDONLY);
+    if (fd == -1) {
+      print_error(argv[0], ": cannot open '", argv[i], "' for reading: ", errno);
+      status = 1;
+      continue;
+    }
+
+    int header_ok = 1;
+    if (argc > 2) {
+      if (print_header(argv[i], first) == -1) {
+        print_error(argv[0], ": error writing '", "standard output", "': ", errno);
+        status = 1;
+        header_ok = 0;
+      }
+      first = 0;
+    }
+
+    if (header_ok == 1) {
       if (copy_file(argv[0], argv[i], fd) == -1) {
-    status = 1;
-  }
-     if (close(fd) == -1) {
-    print_error(argv[0], ": error closing '", argv[i], "': ", errno);
-    status = 1;
-  }
+        status = 1;
+      }
+    }
+
+    if (close(fd) == -1) {
+      print_error(argv[0], ": error closing '", argv[i], "': ", errno);
+      status = 1;
+    }
   }
   return status;
 }
